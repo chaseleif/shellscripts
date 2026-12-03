@@ -16,10 +16,10 @@ elif DISPLAY="$DISPLAY" xscreensaver-command -time 2>/dev/null |
   exit 0
 fi
 
-# An argument is given when used as a startup script
-if [ -n "$1" ] ; then
-  # commands here run once on X login, with a slight delay
-  xrdb -merge "${HOME}/.Xresources"
+# Ran with `${BASH_SOURCE[0]} startup` as a startup script
+if [ "$1" = "startup" ] ; then
+  # doing xrdb merge here gives it just enough of a delay to work as expected
+  [ -f "${HOME}/.Xresources" ] && xrdb -merge "${HOME}/.Xresources"
   # Restore the last background
   if [ -x "${HOME}/.fehbg" ] ; then
     "${HOME}/.fehbg"
