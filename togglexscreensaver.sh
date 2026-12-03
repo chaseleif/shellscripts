@@ -14,7 +14,6 @@ if ! [ -f "$config" ] ; then
 fi
 if ! [ -f "$desktop" ] ; then
   echo "No launcher.desktop file to modify!"
-  exit
 fi
 
 now="$(date "+%a %b %e %H:%M:%S %Y")"
@@ -41,7 +40,7 @@ else
 fi
 
 # swap the launcher icon
-sed -i "s/Icon=.*/Icon=$icon/" "$desktop"
+[ -f "$desktop" ] && sed -i "s/Icon=.*/Icon=$icon/" "$desktop"
 
 # update timestamp
 sed -i "$tsregex" "$config"
