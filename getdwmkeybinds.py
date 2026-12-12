@@ -9,7 +9,7 @@ import os, re, sys
 
   this script determines which lines will be enabled during compilation
   comments and key definitions within enabled lines are printed
-  line numbers and group name prepend start/end of sections
+  line numbers prepend group name at start/end of sections
   when #else applies, will indicate which prior groups were NOT matched
 '''
 
@@ -19,7 +19,7 @@ def printkeybinds(configdef, patchesdef):
     #defines = infile.read()
     #defines = re.findall(r'^#define[ ]+([A-Z_]+)[ ]+1$', defines, re.MULTILINE)
     # * this doesn't handle derived defines!
-    for line in infile.readlines():
+    for i, line in enumerate(infile.readlines()):
       line = line.strip()
       if not line.startswith('#define'):
         continue
@@ -33,26 +33,27 @@ def printkeybinds(configdef, patchesdef):
         continue
       # a derived define based on other defined values
       check = parts[2]
-      true = check[0] == '!' and not check[1:] in defines or check in defines
+      true = check[1:] not in defines if check[0] == '!' else check in defines
       op = 3
       val = 4
       while val < len(parts):
         check = parts[val]
-        check = check[0] == '!' and not check[1:] in defines or check in defines
+        check = check[1:] not in defines if check[0] == '!' else check in defines
         if parts[op] == '||':
           true = true or check
         elif parts[op] == '&&':
           true = true and check
         else:
-          print(line)
-          print('^^^^^^^ patchesdef.h error during parsing')
+          print(f'{i+1:4d}: {line}')
+          print('      ^^^^^^^ patchesdef.h error during parsing')
         op += 2
         val += 2
       if true:
         defines.append(parts[1])
 
-  # the if in keybinds section all reference at most 2 defines
-  # they can be negated, and joined with an 'or' or an 'and'
+  # the keybinds section is enabled/disabled based on defines
+  # each condition can be negated, and multiple joined with || or &&
+  # there is no nesting (a new #if within a previous #if elif else)
   ifdef = re.compile(r'#(el)?if ([!A-Z_]+)( (\|\||&&) ([!A-Z_]+))?')
   with open(configdef, 'r') as infile:
     # skip to the keys section
@@ -92,13 +93,13 @@ def printkeybinds(configdef, patchesdef):
           stamp(f'end {define}')
           assert groups[1] == 'el', 'defineapplies was true, expected elif'
           defineapplies = False
-          define = lhs if not joinop else f'{lhs} {joinop} {groups[5]}'
+          define = lhs if not joinop else ''.join(groups[2:4])
         # only lhs
         elif not joinop:
           define = lhs
           if lhstrue:
             defineapplies = True
-        # lhs and rhs joined with 'or' or 'and'
+        # group is composed of members joined with 'or' or 'and'
         else:
           rhs = groups[5]
           define = f'{lhs} {joinop} {rhs}'
@@ -107,6 +108,24 @@ def printkeybinds(configdef, patchesdef):
             defineapplies = True
           elif joinop == '||' and (lhstrue or rhstrue):
             defineapplies = True
+          # there are more than 2 operands
+          if groups[6]:
+            groups = groups[6].split()
+            op = 0
+            val = 1
+            while val < len(groups):
+              rhs = groups[val]
+              rhstrue = rhs[1:] not in defines if rhs[0] == '!' else rhs in defines
+              if groups[op] == '||':
+                defineapplies = defineapplies or rhstrue
+              elif groups[op] == '&&':
+                defineapplies = defineapplies and rhstrue
+              else:
+                stamp(line)
+                print('      ^^^^^^^ patchesdef.h error during parsing')
+              define += f' {groups[op]} {rhs}'
+              op += 2
+              val += 2
         indefinegroup = indefinegroup or defineapplies
         if defineapplies:
           stamp(f'begin {define}')
