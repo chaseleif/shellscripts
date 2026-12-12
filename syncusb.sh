@@ -33,8 +33,10 @@ eend() {
   fi
 }
 
-tsfile="/media/ts"
-srcroot="/media/music"
+mediadir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+
+tsfile="${mediadir}/ts"
+srcroot="${mediadir}/music"
 dstroot="/mnt"
 
 mounted=0
