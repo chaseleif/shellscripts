@@ -52,6 +52,7 @@ def printkeybinds(configdef, patchesdef):
         defines.append(parts[1])
 
   # the keybinds section is enabled/disabled based on defines
+  keybind = re.compile('{ ?([^ ,]+) ?, ?([^ ,]+),')
   # each condition can be negated, and multiple joined with || or &&
   # there is no nesting (a new #if within a previous #if elif else)
   ifdef = re.compile(r'#(el)?if ([!A-Z_]+)( (\|\||&&) ([!A-Z_]+))?')
@@ -66,6 +67,8 @@ def printkeybinds(configdef, patchesdef):
     indefinegroup = False
     # previously unused groups (to handle #else)
     previousgroups = []
+    # dictionary of keys defined to the line they were defined on for conflicts
+    definedkeys = {}
     stamp = lambda *msg: print(f'{i+1:4d}: {" ".join(msg)}')
     for i, line in enumerate(infile.readlines()):
       line = line.strip()
@@ -157,6 +160,21 @@ def printkeybinds(configdef, patchesdef):
         continue
       # we are at either a comment or a key define
       stamp(line)
+      if keybind.match(line):
+        groups = keybind.split(line)
+        key = f'{groups[1]}+{groups[2]}' if groups[1] != '0' else groups[2]
+        if key in definedkeys:
+          start = line.index(groups[1])
+          count = len(line[line.index(groups[1]):line.index(groups[3])-1])
+          print()
+          print(line)
+          print(' ' * start + '^' * count)
+          print(f'WARNING line {i+1}: ' + \
+                f'key \"{key}\" appears to be multiply defined')
+          print('                   ' + \
+                f'(previous definition in line {definedkeys[key]})')
+          print()
+        definedkeys[key] = i+1
 
 if __name__ == '__main__':
   dwmdir = ''
