@@ -90,7 +90,7 @@ def printkeybinds(configdef, patchesdef):
           previousgroups = []
         # we were in an applicable group so won't join this group
         if defineapplies:
-          stamp(f'end {define}')
+          stamp(f'^^^^^ {define}')
           assert groups[1] == 'el', 'defineapplies was true, expected elif'
           defineapplies = False
           define = lhs if not joinop else ''.join(groups[2:4])
@@ -128,35 +128,35 @@ def printkeybinds(configdef, patchesdef):
               val += 2
         indefinegroup = indefinegroup or defineapplies
         if defineapplies:
-          stamp(f'begin {define}')
+          stamp(f'vvvvv {define}')
         previousgroups.append(define)
         continue
       # the current define group is ending
       if line.startswith('#endif'):
         if defineapplies:
           defineapplies = False
-          stamp(f'end {define}')
+          stamp(f'^^^^^ {define}')
         define = ''
         continue
       # else catches defines not met with all previous if/elif
       if line.startswith('#else'):
         # we are in the currently active group
         if defineapplies:
-          stamp(f'end {define}')
+          stamp(f'^^^^^ {define}')
           defineapplies = False
         # we haven't matched any previous conditions
         elif not indefinegroup:
           define = f'NOT ({previousgroups[0]})'
           for group in previousgroups[1:]:
             define += f' OR ({group})'
-          stamp(f'begin {define}')
+          stamp(f'vvvvv {define}')
           defineapplies = True
         continue
       # ignore if we're within a define that doesn't apply
       if define and not defineapplies:
         continue
       # we are at either a comment or a key define
-      print(line)
+      stamp(line)
 
 if __name__ == '__main__':
   dwmdir = ''
