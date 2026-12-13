@@ -37,7 +37,15 @@ def defineistrue(defines, truthparts):
       print(f'ERROR parsing truth value of {" ".join(truthparts)}')
   return true
 
-def printkeybinds(configdef, patchesdef):
+''' getkeybinds
+  parses both patches.def.h and config.def.h
+  prints lines from config.def.h which are included according to patches.def.h
+  checks for duplicate keybindings and prints a warning
+
+  returns a filtered list of only lines that are keybindings
+    (returned list excludes comments and TAGKEYS() lines or other macros)
+'''
+def getkeybinds(configdef, patchesdef):
   defines = []
   with open(patchesdef, 'r') as infile:
     #defines = infile.read()
@@ -57,6 +65,8 @@ def printkeybinds(configdef, patchesdef):
 
   # the keybinds section is enabled/disabled based on defines
   keybind = re.compile('{ ?([^ ,]+) ?, ?([^ ,]+),')
+  # a list of only the defines
+  bindlist = []
   # each condition can be negated, and multiple joined with || or &&
   # there is no nesting (a new #if within a previous #if elif else)
   ifdef = re.compile(r'#(el)?if ([!A-Z_]+)( (\|\||&&) ([!A-Z_]+))?')
@@ -151,7 +161,9 @@ def printkeybinds(configdef, patchesdef):
           print('                   ' + \
                 f'(previous definition in line {definedkeys[key]})')
           print()
+        bindlist.append(line)
         definedkeys[key] = i+1
+  return bindlist
 
 if __name__ == '__main__':
   dwmdir = ''
@@ -167,4 +179,7 @@ if __name__ == '__main__':
     print('Either run from the dwm-flexipatch source directory,')
     print('or give the path to that directory as an argument')
     sys.exit(1)
-  printkeybinds(configdef, patchesdef)
+  bindlist = getkeybinds(configdef, patchesdef)
+  print()
+  for bind in bindlist:
+    print(bind)
