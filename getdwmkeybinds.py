@@ -13,6 +13,30 @@ import os, re, sys
   when #else applies, will indicate which prior groups were NOT matched
 '''
 
+''' defineistrue
+
+  takes the value as a list, e.g., ['BAR'] of '#define FOO BAR'
+  or ['FOO', '!BAR'] of '#if FOO !BAR'
+  returns whether it is true
+'''
+def defineistrue(defines, truthparts):
+  if not truthparts or truthparts == ['0'] or truthparts == ['N/A']:
+    return False
+  if truthparts == ['1']:
+    return True
+  define = truthparts[0]
+  true = define[1:] not in defines if define[0] == '!' else define in defines
+  for i in range(1, len(truthparts)-1, 2):
+    define = truthparts[i+1]
+    nxt = define[1:] not in defines if define[0] == '!' else define in defines
+    if truthparts[i] == '||':
+      true = true or nxt
+    elif truthparts[i] == '&&':
+      true = true and nxt
+    else:
+      print(f'ERROR parsing truth value of {" ".join(truthparts)}')
+  return true
+
 def printkeybinds(configdef, patchesdef):
   defines = []
   with open(patchesdef, 'r') as infile:
@@ -27,28 +51,8 @@ def printkeybinds(configdef, patchesdef):
       if line[-1] == '0' or line.endswith('N/A'):
         continue
       parts = line.split()
-      # a 1 to toggle on
-      if len(parts)==3 and parts[2] == '1':
-        defines.append(parts[1])
-        continue
-      # a derived define based on other defined values
-      check = parts[2]
-      true = check[1:] not in defines if check[0] == '!' else check in defines
-      op = 3
-      val = 4
-      while val < len(parts):
-        check = parts[val]
-        check = check[1:] not in defines if check[0] == '!' else check in defines
-        if parts[op] == '||':
-          true = true or check
-        elif parts[op] == '&&':
-          true = true and check
-        else:
-          print(f'{i+1:4d}: {line}')
-          print('      ^^^^^^^ patchesdef.h error during parsing')
-        op += 2
-        val += 2
-      if true:
+      define = parts[1]
+      if defineistrue(defines, parts[2:]):
         defines.append(parts[1])
 
   # the keybinds section is enabled/disabled based on defines
@@ -83,56 +87,29 @@ def printkeybinds(configdef, patchesdef):
       line = re.sub('  +',' ', line)
       # either #if or #elif, we're changing to a new group
       if ifdef.match(line):
-        groups = ifdef.split(line)
-        lhs = groups[2]
-        lhstrue = lhs[1:] not in defines if lhs[0] == '!' else lhs in defines
-        joinop = groups[4]
+        isif = ifdef.split(line)[1] is None
+        define = line.split()[1:]
         # with a new #if clear the define group #else handling
-        if groups[1] != 'el':
+        if isif:
           indefinegroup = False
           previousgroups = []
-        # we were in an applicable group so won't join this group
+        # the current applicable group ends here
         if defineapplies:
           stamp(f'^^^^^ {define}')
-          assert groups[1] == 'el', 'defineapplies was true, expected elif'
+          assert not isif, 'defineapplies was true, expected elif'
           defineapplies = False
-          define = lhs if not joinop else ''.join(groups[2:4])
-        # only lhs
-        elif not joinop:
-          define = lhs
-          if lhstrue:
-            defineapplies = True
-        # group is composed of members joined with 'or' or 'and'
-        else:
-          rhs = groups[5]
-          define = f'{lhs} {joinop} {rhs}'
-          rhstrue = rhs[1:] not in defines if rhs[0] == '!' else rhs in defines
-          if joinop == '&&' and lhstrue and rhstrue:
-            defineapplies = True
-          elif joinop == '||' and (lhstrue or rhstrue):
-            defineapplies = True
-          # there are more than 2 operands
-          if groups[6]:
-            groups = groups[6].split()
-            op = 0
-            val = 1
-            while val < len(groups):
-              rhs = groups[val]
-              rhstrue = rhs[1:] not in defines if rhs[0] == '!' else rhs in defines
-              if groups[op] == '||':
-                defineapplies = defineapplies or rhstrue
-              elif groups[op] == '&&':
-                defineapplies = defineapplies and rhstrue
-              else:
-                stamp(line)
-                print('      ^^^^^^^ patchesdef.h error during parsing')
-              define += f' {groups[op]} {rhs}'
-              op += 2
-              val += 2
-        indefinegroup = indefinegroup or defineapplies
-        if defineapplies:
+        # we have already been matched in this group
+        elif indefinegroup:
+          pass
+        # check whether this define applies
+        elif defineistrue(defines, define):
+          define = ' '.join(define)
+          defineapplies = True
+          indefinegroup = True
           stamp(f'vvvvv {define}')
-        previousgroups.append(define)
+        # add this define to list of unmatched defines
+        else:
+          previousgroups.append(' '.join(define))
         continue
       # the current define group is ending
       if line.startswith('#endif'):
