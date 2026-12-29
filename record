@@ -1,0 +1,30 @@
+#! /usr/bin/env bash
+
+set -e
+
+OUT="${1:-./screen-$(date +%F-%H%M%S).mp4}"
+if [[ "$OUT" != *.mp4 ]]; then
+  OUT="${OUT}.mp4"
+fi
+DISPLAY="${DISPLAY:-:0.0}"
+MIC="alsa_input.usb-046d_0825_FCAEAC40-02.mono-fallback"
+
+makemute() {
+  pactl set-source-volume "$MIC" 0%
+  pactl set-source-mute "$MIC" 1
+}
+trap makemute EXIT
+
+pactl set-source-mute "$MIC" 0
+pactl set-source-volume "$MIC" 100%
+
+(sleep 2; printf '\nACTION!\n' >&2) &
+ffmpeg \
+  -f x11grab -framerate 30 -video_size 1920x1080 -i "$DISPLAY" \
+  -f pulse -i "$MIC" \
+  -vf "trim=start=2,setpts=PTS-STARTPTS" \
+  -af "atrim=start=2,asetpts=PTS-STARTPTS" \
+  -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 23 \
+  -c:a aac -b:a 160k \
+  -loglevel error \
+  "$OUT"
