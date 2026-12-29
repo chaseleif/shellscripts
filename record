@@ -2,7 +2,7 @@
 
 set -e
 
-OUT="${1:-./screen-$(date +%F-%H%M%S).mp4}"
+OUT="${1:-$HOME/record-$(date +%F-%H%M%S).mp4}"
 if [[ "$OUT" != *.mp4 ]]; then
   OUT="${OUT}.mp4"
 fi
