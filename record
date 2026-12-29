@@ -34,12 +34,12 @@ trap makemute EXIT
 pactl set-source-mute "$MIC" 0
 pactl set-source-volume "$MIC" 100%
 
-(sleep 2; printf '\nACTION!\n' >&2) &
+(sleep 3; printf '\nACTION!\n' >&2) &
 ffmpeg \
   -f x11grab -framerate 30 -video_size 1920x1080 -i "$DISPLAY" \
   -f pulse -i "$MIC" \
-  -vf "trim=start=2,setpts=PTS-STARTPTS" \
-  -af "atrim=start=2,asetpts=PTS-STARTPTS" \
+  -vf "trim=start=3,setpts=PTS-STARTPTS" \
+  -af "atrim=start=3,asetpts=PTS-STARTPTS" \
   -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 23 \
   -c:a aac -b:a 160k \
   -loglevel error \
