@@ -8,7 +8,9 @@ if [[ "$OUT" != *.mp4 ]]; then
 fi
 DISPLAY="${DISPLAY:-:0.0}"
 MICS=(
+  #rtx
   "alsa_input.usb-046d_0825_FCAEAC40-02.mono-fallback"
+  #mac
   "alsa_input.pci-0000_00_1f.3.analog-stereo"
 )
 for mic in "${MICS[@]}" ; do
