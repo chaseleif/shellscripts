@@ -7,7 +7,21 @@ if [[ "$OUT" != *.mp4 ]]; then
   OUT="${OUT}.mp4"
 fi
 DISPLAY="${DISPLAY:-:0.0}"
-MIC="alsa_input.usb-046d_0825_FCAEAC40-02.mono-fallback"
+MICS=(
+  "alsa_input.usb-046d_0825_FCAEAC40-02.mono-fallback"
+  "alsa_input.pci-0000_00_1f.3.analog-stereo"
+)
+for mic in "${MICS[@]}" ; do
+  if pactl list short sources | awk '{ print $2 }' | grep -Fxq "$mic" ; then
+    MIC="$mic"
+    break
+  fi
+done
+
+if [ -z "$MIC" ] ; then
+  printf "We don\'t know where the input audio comes from\n"
+  exit
+fi
 
 makemute() {
   pactl set-source-volume "$MIC" 0%
